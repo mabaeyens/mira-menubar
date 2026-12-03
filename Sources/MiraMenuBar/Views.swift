@@ -72,9 +72,13 @@ struct SetupView: View {
             Text("Mira runs a language model on this Mac. Nothing you write leaves it.")
                 .foregroundStyle(.secondary)
 
-            if let pre = model.preflight {
-                Label("\(pre.tier.displayName), about \(Int(pre.tier.approxDownloadGB)) GB to download",
+            // While a download runs the progress line names the model; this header describes the
+            // full download and would contradict a quick start.
+            if let pre = model.preflight, model.setupProgress == nil {
+                Label("Full model for this Mac: \(pre.tier.displayName), about \(Int(pre.tier.approxDownloadGB)) GB",
                       systemImage: "arrow.down.circle")
+                Label("Or try a small model first: \(ModelChoice.quickStartDisplayName), about \(String(format: "%.1f", ModelChoice.quickStartGB)) GB",
+                      systemImage: "hare")
                 ForEach(pre.warnings, id: \.self) { Label($0, systemImage: "info.circle").foregroundStyle(.secondary) }
                 ForEach(pre.problems, id: \.self) { Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
             }
