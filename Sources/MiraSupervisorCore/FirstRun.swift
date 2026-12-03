@@ -12,8 +12,24 @@ public enum ModelTier: Equatable, Sendable {
     public var displayName: String { self == .large ? "Qwen3.6 35B (MTP)" : "Ministral 3 14B" }
 }
 
+/// What the user asked to download. Which model each one means lives in mira-core
+/// (`mira profile recommended` / `quickstart`); the app only needs the sizes for its checks.
+public enum ModelChoice: Equatable, Sendable {
+    /// The model this Mac's RAM calls for.
+    case recommended
+    /// A small model (about 2.3 GB) that is just good enough to try Mira.
+    case quickStart
+
+    public static let quickStartGB = 2.3
+    /// Must equal `QUICKSTART_MODEL` in mira-core's `mira_cli.py`; used only to notice that a
+    /// Mac is on quick start, so choosing the full model afterwards replaces it.
+    public static let quickStartModelID = "mlx-community/Qwen3-4B-Instruct-2507-4bit"
+    public static let quickStartDisplayName = "Qwen3 4B Instruct"
+}
+
 public struct PreflightResult: Equatable, Sendable {
     public var tier: ModelTier
+    public var choice: ModelChoice = .recommended
     public var ok: Bool
     public var problems: [String]
     public var warnings: [String]
@@ -25,30 +41,40 @@ public enum Preflight {
     /// Free disk to leave after the download, same headroom the installer uses.
     static let headroomGB = 15.0
 
-    public static func evaluate(ramBytes: UInt64, freeBytes: Int64) -> PreflightResult {
+    /// Quick start downloads little, so it needs far less room left over.
+    static let quickStartHeadroomGB = 5.0
+
+    public static func evaluate(ramBytes: UInt64, freeBytes: Int64,
+                                choice: ModelChoice = .recommended) -> PreflightResult {
         let ramGiB = Double(ramBytes) / gib
         let freeGB = Double(freeBytes) / 1e9
         let tier: ModelTier = ramGiB >= 31 ? .large : .small
-        let required = tier.approxDownloadGB + headroomGB
+        let quick = choice == .quickStart
+        let modelGB = quick ? ModelChoice.quickStartGB : tier.approxDownloadGB
+        let required = modelGB + (quick ? quickStartHeadroomGB : headroomGB)
+        let minRAM = quick ? 7.5 : 15.5
         var problems: [String] = []
         var warnings: [String] = []
 
-        if ramGiB < 15.5 {
-            problems.append("Mira needs at least 16 GB of memory. This Mac has \(Int(ramGiB.rounded())) GB.")
+        if ramGiB < minRAM {
+            problems.append("Mira needs at least \(quick ? 8 : 16) GB of memory. This Mac has \(Int(ramGiB.rounded())) GB.")
+        } else if quick {
+            warnings.append("Quick start uses a small model so you can try Mira now. You can download the full one later.")
         } else if tier == .small {
             warnings.append("With \(Int(ramGiB.rounded())) GB, Mira uses a smaller model (\(tier.displayName)) so it stays responsive.")
         }
         if freeGB < required {
-            problems.append(String(format: "Not enough free disk space: %.0f GB free, about %.0f GB needed (the model is %.0f GB).",
-                                   freeGB, required, tier.approxDownloadGB))
+            problems.append(String(format: "Not enough free disk space: %.0f GB free, about %.0f GB needed (the model is %.1f GB).",
+                                   freeGB, required, modelGB))
         }
-        return PreflightResult(tier: tier, ok: problems.isEmpty, problems: problems, warnings: warnings, requiredFreeGB: required)
+        return PreflightResult(tier: tier, choice: choice, ok: problems.isEmpty, problems: problems,
+                               warnings: warnings, requiredFreeGB: required)
     }
 
-    public static func currentMachine(freeAt url: URL) -> PreflightResult {
+    public static func currentMachine(freeAt url: URL, choice: ModelChoice = .recommended) -> PreflightResult {
         let free = (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
             .volumeAvailableCapacityForImportantUsage ?? 0
-        return evaluate(ramBytes: ProcessInfo.processInfo.physicalMemory, freeBytes: Int64(free))
+        return evaluate(ramBytes: ProcessInfo.processInfo.physicalMemory, freeBytes: Int64(free), choice: choice)
     }
 }
 

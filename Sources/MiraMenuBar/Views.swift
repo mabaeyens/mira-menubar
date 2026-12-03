@@ -29,6 +29,9 @@ struct MenuContent: View {
         if model.status.kind == .ready {
             Button("Free Memory Now") { model.unloadEngine() }
         }
+        if model.isOnQuickStart, model.status.kind != .needsSetup, model.status.kind != .settingUp {
+            Button("Download the Full Model…") { model.showSetup() }
+        }
 
         if !model.status.external, model.runtimeProblem == nil {
             Divider()
@@ -89,6 +92,11 @@ struct SetupView: View {
                 if model.setupProgress != nil {
                     Button("Cancel") { model.cancelSetup() }
                 } else {
+                    Button("Try a Small Model First (\(String(format: "%.1f", ModelChoice.quickStartGB)) GB)") {
+                        model.beginSetup(choice: .quickStart)
+                    }
+                    .disabled(model.quickStartPreflight?.ok == false)
+                    .help("Downloads a small model so you can try Mira in minutes. You can download the full model later.")
                     Button(model.setupError == nil ? "Download and Set Up" : "Try Again") { model.beginSetup() }
                         .keyboardShortcut(.defaultAction)
                         .disabled(model.preflight?.ok == false)

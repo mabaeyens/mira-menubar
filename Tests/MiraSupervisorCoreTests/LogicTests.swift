@@ -86,6 +86,29 @@ final class PreflightTests: XCTestCase {
         XCTAssertFalse(r.ok)
         XCTAssertTrue(r.problems[0].contains("20 GB free"))
     }
+
+    func testQuickStartNeedsOnlyTheSmallDownloadPlusHeadroom() {
+        // 10 GB free would refuse the 8.7 GB model (needs 23.7) but is plenty for 2.3 GB (needs 7.3).
+        let full = Preflight.evaluate(ramBytes: 16 * gib, freeBytes: 10_000_000_000)
+        XCTAssertFalse(full.ok)
+        let quick = Preflight.evaluate(ramBytes: 16 * gib, freeBytes: 10_000_000_000, choice: .quickStart)
+        XCTAssertTrue(quick.ok)
+        XCTAssertEqual(quick.choice, .quickStart)
+        XCTAssertEqual(quick.requiredFreeGB, 7.3, accuracy: 0.001)
+    }
+
+    func testQuickStartRunsOn8GBButIsRefusedBelow() {
+        XCTAssertTrue(Preflight.evaluate(ramBytes: 8 * gib, freeBytes: 100_000_000_000, choice: .quickStart).ok)
+        let r = Preflight.evaluate(ramBytes: 4 * gib, freeBytes: 100_000_000_000, choice: .quickStart)
+        XCTAssertFalse(r.ok)
+        XCTAssertTrue(r.problems[0].contains("8 GB"))
+    }
+
+    func testQuickStartDiskRefusalNamesTheSmallModelSize() {
+        let r = Preflight.evaluate(ramBytes: 32 * gib, freeBytes: 3_000_000_000, choice: .quickStart)
+        XCTAssertFalse(r.ok)
+        XCTAssertTrue(r.problems[0].contains("2.3 GB"))
+    }
 }
 
 final class SetupStateTests: XCTestCase {

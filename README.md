@@ -18,13 +18,28 @@ server, which is why this one ships outside the Store as a Developer ID notarize
 Hard dependencies only.
 
 - macOS 14 or later on Apple silicon (the inference engine is MLX)
-- 16 GB RAM minimum, 32 GB for the default 35B model
-- About 25 GB free disk for the model
+- The full model: 16 GB RAM minimum, 32 GB for the default 35B model, and about 25 GB free disk
+- The small quick-start model (to try Mira): 8 GB RAM and about 7 GB free disk
 - To build: Xcode 26 command line tools, `uv`, and a Developer ID Application certificate for signing
 
 ## Setup
 
 Use the app: download the latest DMG from Releases and drag Mira to Applications.
+
+### First run, step by step
+
+This is the path to follow to try Mira, or to review it. It needs an internet connection for the one-time model download and no account.
+
+1. Download `Mira-<version>.dmg` from Releases, open it, and drag **Mira** to **Applications**. Open it from Applications. A small icon of two four-point stars appears in the menu bar (the app has no Dock icon).
+2. The **Set up Mira** window opens by itself. If it does not, click the menu-bar icon and choose **Set Up Mira…**.
+3. Click **Try a Small Model First (2.3 GB)**. It downloads Qwen3 4B Instruct, shows a progress bar ("Downloading Qwen3 4B Instruct, 0.8 of 2.3 GB") and closes when it reaches Ready. On a normal connection that takes a few minutes.
+   - The other button, **Download and Set Up**, fetches the full model for this Mac (8.7 GB, or 19.4 GB plus a 1.7 GB speed-up on a 32 GB Mac).
+   - A button is greyed out when this Mac has too little memory or free disk; the reason is listed in red above it.
+4. The server starts by itself. Click the menu-bar icon: the first line of the menu shows the state ("Starting", "Loading the model", then **Ready**). When it reads **Ready**, click **Open Mira** to chat in your browser at http://127.0.0.1:8000. The first reply can take a few seconds while the model loads.
+5. Optional: the **Mira Desktop** app (macOS) and the Mira iPhone and iPad apps connect to this server. Mira Desktop looks for it at 127.0.0.1:8000 and shows a "Server not found" screen with **Retry** until it is up. For a phone, choose **Pair iPhone…** in the menu and scan the QR code.
+6. Later: **Download the Full Model…** in the menu replaces the small model with the one this Mac's memory calls for, then restarts the server. **Quit Mira** stops the server this app started.
+
+Nothing you type leaves this Mac. The only network traffic is the model download from Hugging Face and the web searches Mira runs when a question needs them.
 
 Build from source:
 

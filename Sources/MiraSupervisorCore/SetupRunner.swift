@@ -38,12 +38,14 @@ public final class SetupRunner: @unchecked Sendable {
         self.hfHub = hfHub
     }
 
-    public func run(progress: @escaping @Sendable (SetupProgress) -> Void) async throws {
+    public func run(choice: ModelChoice = .recommended,
+                    progress: @escaping @Sendable (SetupProgress) -> Void) async throws {
         guard layout.isUsable else { throw SetupError.runtimeMissing }
         try paths.createDirectories()
         try? FileManager.default.removeItem(at: paths.setupLog)
 
-        let pre = Preflight.currentMachine(freeAt: paths.dataDir)
+        let quick = choice == .quickStart
+        let pre = Preflight.currentMachine(freeAt: paths.dataDir, choice: choice)
         guard pre.ok else { throw SetupError.preflight(pre.problems) }
 
         progress(SetupProgress(fraction: 0.02, message: "Preparing settings"))
@@ -51,14 +53,20 @@ public final class SetupRunner: @unchecked Sendable {
             try FileManager.default.copyItem(
                 at: URL(fileURLWithPath: layout.coreDir + "/mira.yaml.example"), to: paths.configFile)
         }
-        let rc1 = try await runToCompletion(layout.cliSpec(["profile", "recommended"], paths: paths))
-        guard rc1 == 0 else { throw SetupError.step("Applying the recommended settings", rc1) }
+        var profileArgs = ["profile", quick ? "quickstart" : "recommended"]
+        // Leaving quick start for the full model: the `model` key is already set, so ask for it.
+        if !quick, ConfigFile.value("model", in: paths.configFile) == ModelChoice.quickStartModelID {
+            profileArgs.append("--force-model")
+        }
+        let rc1 = try await runToCompletion(layout.cliSpec(profileArgs, paths: paths))
+        guard rc1 == 0 else { throw SetupError.step("Applying the \(quick ? "quick-start" : "recommended") settings", rc1) }
 
         let model = ConfigFile.value("model", in: paths.configFile) ?? defaultModel
         var args = ["fetch-model"]
-        let wantsMTP = pre.tier == .large && model == defaultModel
+        let wantsMTP = !quick && pre.tier == .large && model == defaultModel
         if wantsMTP { args += ["--mtp", "--write-config"] }
-        let hfGB = pre.tier == .large ? 19.4 : 8.7
+        let hfGB = quick ? ModelChoice.quickStartGB : (pre.tier == .large ? 19.4 : 8.7)
+        let modelName = quick ? ModelChoice.quickStartDisplayName : pre.tier.displayName
 
         let poller = Task { [paths, hfHub] in
             while !Task.isCancelled {
@@ -72,7 +80,7 @@ public final class SetupRunner: @unchecked Sendable {
                 } else {
                     let have = Double(DownloadProgress.bytesOnDisk(model: model, hfHub: hfHub)) / 1e9
                     progress(SetupProgress(fraction: 0.05 + 0.87 * min(have / hfGB, 1),
-                                           message: String(format: "Downloading %@, %.1f of %.0f GB", pre.tier.displayName, have, hfGB)))
+                                           message: String(format: "Downloading %@, %.1f of %.1f GB", modelName, have, hfGB)))
                 }
             }
         }

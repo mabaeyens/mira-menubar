@@ -13,6 +13,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var setupProgress: SetupProgress?
     @Published private(set) var setupError: String?
     @Published private(set) var preflight: PreflightResult?
+    @Published private(set) var quickStartPreflight: PreflightResult?
     @Published private(set) var launchAtLogin = false
     @Published private(set) var runtimeProblem: String?
 
@@ -132,6 +133,11 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - actions
+
+    /// True while mira.yaml still names the small quick-start model, so the menu can offer the full one.
+    var isOnQuickStart: Bool {
+        ConfigFile.value("model", in: paths.configFile) == ModelChoice.quickStartModelID
+    }
 
     func startServer() {
         guard !status.external else { return }
@@ -255,24 +261,26 @@ final class AppModel: ObservableObject {
 
     func showSetup() {
         preflight = Preflight.currentMachine(freeAt: AppPaths.userHome)
+        quickStartPreflight = Preflight.currentMachine(freeAt: AppPaths.userHome, choice: .quickStart)
         if setupWindow == nil { setupWindow = SetupWindowController(model: self) }
         setupWindow?.show()
     }
 
-    func beginSetup() {
+    func beginSetup(choice: ModelChoice = .recommended) {
         guard let layout, setupTask == nil else { return }
         setupError = nil
         setupProgress = SetupProgress(fraction: 0, message: "Starting")
         let runner = SetupRunner(layout: layout, paths: paths)
         setupTask = Task { [weak self] in
             do {
-                try await runner.run { p in Task { @MainActor in self?.setupProgress = p; self?.recompute() } }
+                try await runner.run(choice: choice) { p in Task { @MainActor in self?.setupProgress = p; self?.recompute() } }
                 await MainActor.run {
                     self?.setupTask = nil
                     self?.setupProgress = nil
                     self?.setupWindow?.close()
                     self?.recompute()
-                    self?.startServer()
+                    // Already running (quick start, then the full model): restart to load the new model.
+                    if self?.ownsServer == true { self?.restartServer() } else { self?.startServer() }
                 }
             } catch is CancellationError {
                 await MainActor.run { self?.setupTask = nil; self?.setupProgress = nil; self?.recompute() }
