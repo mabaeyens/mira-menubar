@@ -10,8 +10,9 @@ Applications, open it. It embeds the runtime, starts and supervises the server, 
 model on first run with progress, and keeps a status item in the menu bar (running, asleep,
 waking, stopped). The model unloads when idle and wakes on the next request.
 
-The Mac App Store apps (`mira-apps`) stay thin clients. A sandboxed Store app cannot run the
-server, which is why this one ships outside the Store as a Developer ID notarized DMG.
+The apps in `mira-apps` stay thin clients: the iPhone and iPad app is on the App Store, and Mira
+Desktop for the Mac is a notarized DMG on its GitHub releases. A sandboxed Store app cannot run the
+server, which is why this one ships outside the Store as a Developer ID notarized DMG too.
 
 ## Requirements
 
